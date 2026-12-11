@@ -9,7 +9,14 @@ BMC over Redfish), pulls the vendor's client jars from the BMC itself, unpacks t
 Pack200 archives, and starts the vendor client on a bundled-capable Java 8 with the
 `javaws.exe` call shimmed out.
 
-![Legacy KVM Launcher](docs/images/main-ru.png)
+![Legacy KVM Launcher](docs/images/main-en.png)
+
+<details>
+<summary>Russian UI (same build, language switched in the app)</summary>
+
+![Legacy KVM Launcher — Russian UI](docs/images/main-ru.png)
+
+</details>
 
 ## Why this exists
 
