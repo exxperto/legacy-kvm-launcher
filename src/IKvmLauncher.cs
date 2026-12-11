@@ -622,6 +622,7 @@ namespace IKvmLauncher
             private readonly CookieContainer _jar = new CookieContainer();
             private readonly string _base;
             private string _token;
+            private readonly StringBuilder _diag = new StringBuilder();
 
             public BmcClient(string host) { _base = "https://" + host; }
 
@@ -630,8 +631,11 @@ namespace IKvmLauncher
                 ServicePointManager.ServerCertificateValidationCallback = delegate { return true; };
                 ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | (SecurityProtocolType)768;
 
+                // страница входа выставляет cookie SSO=1; без неё часть CGI не отвечает
+                TryGet("/");
+
                 string body = "{\"UserName\":" + Json(user) + ",\"Password\":" + Json(pass) + "}";
-                var req = Build("/redfish/v1/SessionService/Sessions", body);
+                var req = Build("/redfish/v1/SessionService/Sessions");
                 req.Method = "POST";
                 req.ContentType = "application/json";
                 byte[] payload = Encoding.UTF8.GetBytes(body);
@@ -654,39 +658,102 @@ namespace IKvmLauncher
                 }
 
                 if (string.IsNullOrEmpty(_token)) throw new Exception("no X-Auth-Token in response");
+                _diag.Append("redfish: token ok, cookies=").Append(_jar.Count).Append("; ");
+
+                // часть прошивок отдаёт JNLP только по cookie-сессии от login.cgi
+                CookieLogin(user, pass);
+            }
+
+            /// <summary>Классический вход через форму: даёт cookie-сессию для CGI.</summary>
+            private void CookieLogin(string user, string pass)
+            {
+                try
+                {
+                    // в JS веб-интерфейса логин уходит base64-строкой с ведущим "?"
+                    string form = "?name=" + Uri.EscapeDataString(Base64(user)) +
+                                  "&pwd=" + Uri.EscapeDataString(Base64(pass)) + "&check=00";
+                    var req = Build("/cgi/login.cgi");
+                    req.Method = "POST";
+                    req.AllowAutoRedirect = true;
+                    req.ContentType = "application/x-www-form-urlencoded";
+                    byte[] payload = Encoding.UTF8.GetBytes(form);
+                    req.ContentLength = payload.Length;
+                    using (var s = req.GetRequestStream()) s.Write(payload, 0, payload.Length);
+                    using (var resp = (HttpWebResponse)req.GetResponse())
+                    {
+                        _diag.Append("login.cgi: ").Append((int)resp.StatusCode)
+                             .Append(", cookies=").Append(_jar.Count).Append("; ");
+                    }
+                }
+                catch (Exception e)
+                {
+                    _diag.Append("login.cgi: ").Append(e.Message).Append("; ");
+                }
             }
 
             public string GetJnlp()
             {
-                // некоторые прошивки ждут первичного захода в меню, прежде чем отдать jnlp
-                TryGet("/cgi/url_redirect.cgi?url_name=topmenu");
-
                 foreach (var path in new[]
                 {
+                    // так его открывает сам веб-интерфейс (commonUtil.js, getJNLPRequest)
+                    "/cgi/url_redirect.cgi?url_name=ikvm&url_type=jwsk",
+                    "/cgi/url_redirect.cgi?url_name=ikvm",
+                    "/cgi/url_redirect.cgi?url_name=sol&url_type=jwss",
+                    // запасные варианты для других прошивок
                     "/cgi/url_redirect.cgi?url_name=jnlp_ikvm",
                     "/cgi/url_redirect.cgi?url_name=jnlp",
-                    "/cgi/url_redirect.cgi?url_name=ikvm_jnlp"
+                    "/launch.jnlp",
+                    "/kvm.jnlp"
                 })
                 {
-                    string text = TryGet(path);
+                    int code; string type;
+                    string text = Fetch(path, out code, out type);
+                    _diag.Append(Short(path)).Append(": ").Append(code)
+                         .Append(' ').Append(type).Append(' ')
+                         .Append(text == null ? 0 : text.Length).Append("b; ");
                     if (text != null && text.IndexOf("<jnlp", StringComparison.OrdinalIgnoreCase) >= 0) return text;
                 }
-                throw new Exception("BMC did not return a JNLP for this session");
+                throw new Exception("BMC did not return a JNLP for this session — " + Diagnostics);
             }
 
-            private string TryGet(string path)
+            private static string Short(string path)
             {
+                int i = path.IndexOf("url_name=", StringComparison.Ordinal);
+                return i >= 0 ? path.Substring(i + 9) : path;
+            }
+
+            private string Fetch(string path, out int code, out string type)
+            {
+                code = 0;
+                type = "";
                 try
                 {
-                    var req = Build(path, null);
+                    var req = Build(path);
+                    req.AllowAutoRedirect = true;
                     using (var resp = (HttpWebResponse)req.GetResponse())
                     using (var reader = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                    {
+                        code = (int)resp.StatusCode;
+                        type = resp.ContentType ?? "";
                         return reader.ReadToEnd();
+                    }
+                }
+                catch (WebException we)
+                {
+                    var resp = we.Response as HttpWebResponse;
+                    if (resp != null) code = (int)resp.StatusCode;
+                    return null;
                 }
                 catch { return null; }
             }
 
-            private HttpWebRequest Build(string path, string body)
+            private string TryGet(string path)
+            {
+                int code; string type;
+                return Fetch(path, out code, out type);
+            }
+
+            private HttpWebRequest Build(string path)
             {
                 var req = (HttpWebRequest)WebRequest.Create(_base + path);
                 req.CookieContainer = _jar;
@@ -696,6 +763,13 @@ namespace IKvmLauncher
                 req.ReadWriteTimeout = 20000;
                 if (!string.IsNullOrEmpty(_token)) req.Headers["X-Auth-Token"] = _token;
                 return req;
+            }
+
+            public string Diagnostics { get { return _diag.ToString().Trim(); } }
+
+            private static string Base64(string value)
+            {
+                return Convert.ToBase64String(Encoding.UTF8.GetBytes(value ?? ""));
             }
 
             private static string Json(string value)

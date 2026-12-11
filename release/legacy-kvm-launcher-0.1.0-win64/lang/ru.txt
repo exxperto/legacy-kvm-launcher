@@ -1,0 +1,75 @@
+# iKVM Launcher — русский интерфейс
+# Формат: key=value; строки с # — комментарии. {0}, {1} — подстановки.
+
+code=ru
+name=Русский
+
+title=Legacy KVM Launcher — Java-консоли BMC без Web Start
+
+grp.bmc=Получить JNLP с BMC (необязательно)
+grp.local=Локальный JNLP и Java
+
+lbl.ip=Адрес BMC
+lbl.user=Логин
+lbl.pass=Пароль
+lbl.jnlp=JNLP:
+lbl.java=Java 8:
+lbl.lang=Язык:
+
+btn.fetch=Войти и получить JNLP
+btn.browse=Обзор…
+btn.find=Найти JNLP
+btn.launch=▶  Запустить консоль
+btn.stop=■  Остановить
+btn.bmc=Веб-интерфейс BMC
+btn.logs=Логи
+chk.remember=Запомнить логин и пароль
+
+tip.find=Сканирует папку бандла, sessions, «Загрузки» и «Рабочий стол» и подставляет самый свежий файл *.jnlp. С BMC ничего не скачивает — для этого кнопка «Войти и получить JNLP».
+tip.fetch=Входит на BMC по Redfish с указанными учётными данными, запрашивает свежий launch.jnlp для Java iKVM и сохраняет его в sessions\launch.jnlp. Токен внутри живёт минуты, поэтому это заменяет ручное скачивание.
+tip.launch=Запускает Java iKVM с выбранным JNLP: разбирает аргументы, поднимает stunnel и открывает окно KVM с Virtual Media.
+tip.stop=Закрывает окно KVM и туннель stunnel, попутно убирая остатки прошлых сессий.
+tip.bmc=Открывает веб-интерфейс BMC в браузере (там же IKVM Reset и ручное скачивание JNLP).
+tip.logs=Открывает папку с логами лаунчера и JVM.
+tip.javabrowse=Укажите java.exe от Java 8. Java 11 и новее не подойдут: клиенту нужен javax.xml.bind.
+tip.remember=Хранит логин и пароль зашифрованными через Windows DPAPI для текущего пользователя, в sessions\credentials.dat.
+tip.pass=Пароль передаётся на BMC по HTTPS в запросе Redfish-сессии.
+
+hint.nojnlp=JNLP не выбран — войдите на BMC выше или скачайте вручную (Launch Console → JAVA plug-in)
+hint.token=JNLP от {0} — возраст {1} мин. Токен живёт минуты, старше 5 мин обычно уже недействителен.
+hint.bmc=BMC: {0}
+
+fetch.connecting=Вхожу на {0}…
+fetch.ok=Готово: JNLP получен и сохранён
+fetch.failed=Не удалось: {0}
+
+status.ready=Готов: проверьте JNLP и нажмите «Запустить консоль»
+status.preparing=Скачиваю jar'ы клиента с BMC…
+status.fetching=Вхожу на BMC…
+status.fetched=Свежий JNLP получен — можно запускать консоль
+status.fetchfailed=Вход на BMC не удался
+status.launching=Запускаю stunnel и клиент…
+status.running=Консоль открыта (pid {0}). ISO: Virtual Media → Virtual Media Wizard
+status.failed=Не удалось: клиент завершился, окно не появилось
+status.stopped=Сессия закрыта
+status.timeout=Окно не появилось за 45 с — смотрите лог
+
+msg.nohost.title=Не указан адрес BMC
+msg.nohost.text=Введите адрес BMC, например 10.7.100.28.
+msg.login.title=Вход на BMC не удался
+msg.login.text=Не удалось войти или получить JNLP:
+{0}
+
+Проверьте адрес, логин и пароль, а также что на BMC разрешены Redfish-сессии.
+msg.nojnlp.title=Нет JNLP
+msg.nojnlp.text=Сначала выберите файл launch.jnlp: войдите на BMC выше или скачайте его вручную (Remote Control → Launch Console, JAVA plug-in).
+msg.nojava.title=Не найдена Java 8
+msg.nojava.text=Не найден java.exe от Java 8.\n\nНужна именно 8-я версия: клиент использует javax.xml.bind, которого нет в Java 11 и новее.
+msg.nounpack.title=Не найден unpack200
+msg.nounpack.text=BMC отдаёт клиент только архивом Pack200 (*.jar.pack.gz), а распаковать его может лишь unpack200.exe из состава Java 8.\n\nРядом с выбранным java.exe файла unpack200.exe нет. Установите полную Java 8 (JDK или JRE) либо укажите в поле «Java 8» ту, где он есть.
+msg.stale.title=Старый токен
+msg.stale.text=JNLP скачан {0}, возраст {1} мин.\nТокен в нём, скорее всего, уже недействителен.\n\nПродолжить всё равно?
+msg.error.title=Ошибка
+
+dlg.jnlp=Выберите launch.jnlp от BMC
+dlg.java=Выберите java.exe от Java 8
