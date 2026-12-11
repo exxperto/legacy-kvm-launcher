@@ -701,6 +701,7 @@ namespace IKvmLauncher
             private readonly CookieContainer _jar = new CookieContainer();
             private readonly string _base;
             private string _token;
+            private string _csrf;
             private readonly StringBuilder _diag = new StringBuilder();
 
             public BmcClient(string host) { _base = "https://" + host; }
@@ -841,6 +842,7 @@ namespace IKvmLauncher
                 req.Timeout = 20000;
                 req.ReadWriteTimeout = 20000;
                 if (!string.IsNullOrEmpty(_token)) req.Headers["X-Auth-Token"] = _token;
+                if (!string.IsNullOrEmpty(_csrf)) req.Headers["CSRF_TOKEN"] = _csrf;
                 return req;
             }
 
@@ -849,6 +851,10 @@ namespace IKvmLauncher
             /// <summary>Похоже на кнопку Reset в веб-интерфейсе: POST /cgi/op.cgi, op=main_resetkvm.</summary>
             public string ResetIkvm()
             {
+                EnsureCsrf();
+                if (string.IsNullOrEmpty(_csrf))
+                    throw new Exception("BMC did not expose a CSRF token — cannot reset iKVM");
+
                 const string form = "op=main_resetkvm";
                 var req = Build("/cgi/op.cgi");
                 req.Method = "POST";
@@ -857,9 +863,37 @@ namespace IKvmLauncher
                 byte[] payload = Encoding.UTF8.GetBytes(form);
                 req.ContentLength = payload.Length;
                 using (var s = req.GetRequestStream()) s.Write(payload, 0, payload.Length);
-                using (var resp = (HttpWebResponse)req.GetResponse())
-                using (var reader = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
-                    return (int)resp.StatusCode + " " + reader.ReadToEnd().Trim();
+
+                try
+                {
+                    using (var resp = (HttpWebResponse)req.GetResponse())
+                    using (var reader = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                        return (int)resp.StatusCode + " " + reader.ReadToEnd().Trim();
+                }
+                catch (WebException we)
+                {
+                    var resp = we.Response as HttpWebResponse;
+                    if (resp != null)
+                    {
+                        using (var reader = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                            throw new Exception("HTTP " + (int)resp.StatusCode + ": " + reader.ReadToEnd().Trim());
+                    }
+                    throw;
+                }
+            }
+
+            /// <summary>
+            /// BMC требует заголовок CSRF_TOKEN на POST-запросы к CGI. Значение лежит
+            /// в HTML страницы: SmcCsrfInsert ("CSRF_TOKEN", "…").
+            /// </summary>
+            private void EnsureCsrf()
+            {
+                if (!string.IsNullOrEmpty(_csrf)) return;
+                string html = TryGet("/cgi/url_redirect.cgi?url_name=topmenu");
+                if (html == null) return;
+                var m = System.Text.RegularExpressions.Regex.Match(
+                    html, "SmcCsrfInsert\\s*\\(\\s*[\"']CSRF_TOKEN[\"']\\s*,\\s*[\"']([^\"']+)[\"']\\s*\\)");
+                if (m.Success) _csrf = m.Groups[1].Value;
             }
 
             private static string Base64(string value)
