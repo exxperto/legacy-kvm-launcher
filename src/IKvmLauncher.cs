@@ -194,6 +194,7 @@ namespace IKvmLauncher
         private bool _waiting;
         private string _bmcHost = "";
         private bool _javaManual;
+        private bool _loading = true;
 
         /// <summary>Не сохранять настройки (режим --shot).</summary>
         public bool SuppressSave { get; set; }
@@ -231,6 +232,8 @@ namespace IKvmLauncher
 
             _poll = new WinTimer { Interval = 500 };
             _poll.Tick += delegate { PollState(); };
+
+            _loading = false;
         }
 
         // --------------------------------------------------------------- разметка
@@ -457,7 +460,9 @@ namespace IKvmLauncher
 
         private void SaveSettings()
         {
-            if (SuppressSave) return;
+            // во время конструирования и загрузки настроек писать их обратно нельзя:
+            // CheckedChanged/SelectedIndexChanged успевают сработать на заполнении полей
+            if (_loading || SuppressSave) return;
             try
             {
                 File.WriteAllLines(IniPath, new[]
