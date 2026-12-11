@@ -95,9 +95,13 @@ Invoke-Tool $csc @('/nologo', '/target:exe', '/optimize+',
 Write-Host 'Компилирую LaunchKVM…'
 Invoke-Tool $javac @('-d', (Q (Join-Path $OutputDir 'data\tools')), (Q (Join-Path $root 'src\LaunchKVM.java')))
 
-Write-Host 'Копирую языки и README…'
+Write-Host 'Копирую языки, README и скриншоты…'
 Copy-Item (Join-Path $root 'lang\*.txt') (Join-Path $OutputDir 'lang') -Force
 if (Test-Path (Join-Path $root 'README.md')) { Copy-Item (Join-Path $root 'README.md') $OutputDir -Force }
+if (Test-Path (Join-Path $root 'docs\images')) {
+    New-Item -ItemType Directory -Force -Path (Join-Path $OutputDir 'docs\images') | Out-Null
+    Copy-Item (Join-Path $root 'docs\images\*.png') (Join-Path $OutputDir 'docs\images') -Force
+}
 
 Write-Host ''
 Write-Host ('Готово: ' + $OutputDir)
