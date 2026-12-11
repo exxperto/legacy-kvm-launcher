@@ -21,10 +21,10 @@ $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $dist = Join-Path $root 'dist'
 
-Write-Host '=== 1/4 чистая сборка ==='
+Write-Host '=== 1/5 чистая сборка ==='
 & (Join-Path $root 'build.ps1') | Out-Null
 
-Write-Host '=== 2/4 удаляю вендорские и локальные файлы из dist ==='
+Write-Host '=== 2/5 удаляю вендорские и локальные файлы из dist ==='
 foreach ($pattern in @('*.jar', '*.pack.gz')) {
     Get-ChildItem (Join-Path $dist 'data') -Filter $pattern -File -ErrorAction SilentlyContinue |
         ForEach-Object { Write-Host ('  - ' + $_.Name); Remove-Item $_.FullName -Force }
@@ -47,7 +47,7 @@ if ($leftovers.Count -gt 0) {
 }
 Write-Host '  вендорских файлов нет'
 
-Write-Host '=== 3/4 проверка обязательных файлов ==='
+Write-Host '=== 3/5 проверка обязательных файлов ==='
 $required = @(
     'Legacy KVM Launcher.exe',
     'Legacy KVM Launcher (console).exe',
@@ -71,7 +71,7 @@ $images = @(Get-ChildItem (Join-Path $dist 'docs\images') -File -ErrorAction Sil
 if ($images.Count -eq 0) { throw 'в dist нет docs\images — README останется без скриншотов' }
 Write-Host ('  ok  README.md ({0:N1} КБ), скриншотов: {1}' -f ($readme.Length/1KB), $images.Count)
 
-Write-Host '=== 4/4 упаковка ==='
+Write-Host '=== 4/5 упаковка ==='
 New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
 $zip = Join-Path $OutputDir ("legacy-kvm-launcher-$Version-win64.zip")
 if (Test-Path $zip) { Remove-Item $zip -Force }
@@ -87,3 +87,16 @@ $zipObj = [IO.Compression.ZipFile]::OpenRead($zip)
 $zipObj.Entries | Select-Object @{n='Файл'; e={$_.FullName}}, @{n='КБ'; e={[math]::Round($_.Length/1KB,1)}} |
     Format-Table -AutoSize | Out-String | Write-Host
 $zipObj.Dispose()
+
+Write-Host '=== 5/5 распаковка рядом с архивом ==='
+$unpackDir = Join-Path $OutputDir ([IO.Path]::GetFileNameWithoutExtension($zip))
+New-Item -ItemType Directory -Force -Path $unpackDir | Out-Null
+# распаковываем поверх: sessions\ (учётные данные) и data\ (скачанные jar'ы) не затираются
+Expand-Archive -Path $zip -DestinationPath $unpackDir -Force
+Write-Host ('  ' + $unpackDir)
+if (Test-Path (Join-Path $unpackDir 'sessions')) { Write-Host '  sessions\ сохранён' }
+if (Test-Path (Join-Path $unpackDir 'data\iKVM__V1.69.57.0x0.jar')) { Write-Host '  data\ с клиентскими jar''ами сохранён' }
+Write-Host ''
+Write-Host 'Готово к запуску:'
+Write-Host ('  "' + (Join-Path $unpackDir 'Legacy KVM Launcher.exe') + '"')
+
