@@ -54,9 +54,12 @@ run, exactly as the browser would.
 ## Requirements
 
 * Windows 10/11, .NET Framework 4.x (ships with Windows)
-* **Java 8** (JRE or JDK) with `unpack200.exe` next to `java.exe` — Temurin 8 and the
-  JRE bundled with Supermicro IPMIView both qualify. Java 11+ will not work.
 * Network access to the BMC on 80/443/5900/623
+
+Java 8 ships inside the release: `jre8\` next to the executable, and the **Java 8**
+field points there by default. Nothing has to be installed. Another Java 8 can be
+selected with **Browse…** (the choice sticks); Java 11+ will not work, because the
+vendor client uses `javax.xml.bind`.
 
 ## Usage
 
@@ -101,14 +104,19 @@ the BMC web UI, then fetch a fresh JNLP.
 ## Building and releasing
 
 ```powershell
-.\build.ps1      # compiles into dist\
-.\release.ps1    # clean build + release\legacy-kvm-launcher-<version>-win64.zip
+.\build.ps1      # compiles into dist\ and copies a local Java 8 into dist\jre8
+.\release.ps1    # clean build + release\legacy-kvm-launcher-<version>-win64.zip, then unpacks it
 ```
 
+`build.ps1` looks for a Java 8 runtime (IPMIView's JRE, `%ProgramFiles%\Java\jre1.8*`,
+Adoptium, Zulu, `JAVA_HOME`) and copies it into `dist\jre8`, so the archive is
+self-contained. Override the source with `-JreSource "<path to a JRE 8>"`, or pass
+`-NoJre` to build without a runtime (the launcher will then use an installed Java 8).
+
 Requires .NET Framework's `csc.exe` (always present on Windows) and a JDK 8+ for the
-one 20-line Java launcher (`src\LaunchKVM.java`). The release archive intentionally
-contains no vendor jars, no native DLLs and no Java runtime — those are fetched from
-the BMC at first run, or supplied by the user.
+one 20-line Java launcher (`src\LaunchKVM.java`, compiled with `--release 8`). The
+release archive still contains no vendor jars and no native DLLs — those are fetched
+from the BMC at first run.
 
 ## Tested on
 

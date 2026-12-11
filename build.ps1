@@ -5,13 +5,19 @@
       * Windows .NET Framework 4.x  — компилятор csc.exe (есть в системе)
       * JDK 8+                      — только чтобы собрать src\LaunchKVM.java
                                       (нужен при сборке, не при работе)
+      * Java 8 (JRE)                — кладётся в dist\jre8 и уезжает вместе
+                                      с релизом, чтобы пользователю не нужно
+                                      было ставить её отдельно
 
-    Клиентские JAR'ы и Java 8 в репозитории не лежат: JAR'ы лаунчер скачивает
-    с BMC при первом запуске, Java 8 указывается в интерфейсе.
+    Клиентские JAR'ы в репозитории не лежат: лаунчер скачивает их с BMC при
+    первом запуске.
 #>
 [CmdletBinding()]
 param(
-    [string]$OutputDir = (Join-Path $PSScriptRoot 'dist')
+    [string]$OutputDir = (Join-Path $PSScriptRoot 'dist'),
+    # откуда брать Java 8 для комплекта; по умолчанию ищется автоматически
+    [string]$JreSource,
+    [switch]$NoJre
 )
 
 $ErrorActionPreference = 'Stop'
@@ -60,6 +66,34 @@ function Get-ClassMajor([string]$path) {
     $bytes = [IO.File]::ReadAllBytes($path)
     if ($bytes.Length -lt 8) { return 0 }
     return ([int]$bytes[6] * 256) + [int]$bytes[7]
+}
+
+function Find-Jre8([string]$hint) {
+    if ($hint) {
+        if (Test-Path (Join-Path $hint 'bin\java.exe')) { return (Resolve-Path $hint).Path }
+        throw "в $hint нет bin\java.exe — это не JRE 8"
+    }
+    foreach ($c in @(
+        "$env:ProgramFiles\SUPERMICRO\IPMIView\jre8",
+        "${env:ProgramFiles(x86)}\SUPERMICRO\IPMIView\jre8",
+        "$env:ProgramFiles\Java\jre1.8.0_451",
+        "${env:ProgramFiles(x86)}\Java\jre1.8.0_451")) {
+        if (Test-Path (Join-Path $c 'bin\java.exe')) { return $c }
+    }
+    foreach ($pattern in @("$env:ProgramFiles\Eclipse Adoptium\jre-8*",
+                           "$env:ProgramFiles\Java\jre-8*",
+                           "$env:ProgramFiles\Zulu\zulu-8*")) {
+        $found = Get-ChildItem $pattern -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($found -and (Test-Path (Join-Path $found.FullName 'bin\java.exe'))) { return $found.FullName }
+    }
+    if ($env:JAVA_HOME) {
+        $release = Join-Path $env:JAVA_HOME 'release'
+        if ((Test-Path (Join-Path $env:JAVA_HOME 'bin\java.exe')) -and
+            (Test-Path $release) -and ((Get-Content $release -Raw) -match 'JAVA_VERSION="1\.8')) {
+            return $env:JAVA_HOME
+        }
+    }
+    return $null
 }
 
 function Invoke-Tool([string]$file, [string[]]$arguments) {
@@ -125,6 +159,39 @@ if ($classMajor -ne 52) {
     throw ("LaunchKVM.class собран как class file {0}, а Java 8 понимает максимум 52" -f $classMajor)
 }
 Write-Host '  class file 52 — ok'
+
+Write-Host 'Комплектую Java 8…'
+$jreDir = Join-Path $OutputDir 'jre8'
+if ($NoJre) {
+    Write-Host '  пропущено (-NoJre): лаунчер найдёт установленную Java 8 сам'
+}
+else {
+    $jreSourcePath = Find-Jre8 $JreSource
+    if (-not $jreSourcePath) {
+        throw 'Java 8 не найдена для комплекта. Укажите -JreSource "<путь к JRE 8>" или -NoJre.'
+    }
+    if (Test-Path $jreDir) { Remove-Item $jreDir -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path $jreDir | Out-Null
+    $rc = Start-Process -FilePath 'robocopy' -ArgumentList @('"' + $jreSourcePath + '"', '"' + $jreDir + '"', '/E', '/NFL', '/NDL', '/NJH', '/NJS', '/NP') `
+                        -Wait -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $env:TEMP 'jre-copy.out') `
+                        -RedirectStandardError (Join-Path $env:TEMP 'jre-copy.err')
+    if ($rc.ExitCode -ge 8) { throw ("robocopy не смог скопировать Java 8 (код {0})" -f $rc.ExitCode) }
+    if (-not (Test-Path (Join-Path $jreDir 'bin\java.exe'))) { throw "не удалось разложить Java 8 из $jreSourcePath" }
+    if (-not (Test-Path (Join-Path $jreDir 'bin\unpack200.exe'))) {
+        Write-Warning 'в комплекте Java 8 нет unpack200.exe — не получится распаковать .pack.gz с BMC'
+    }
+    $verOut = Join-Path $env:TEMP 'jre-ver-out.txt'
+    $verErr = Join-Path $env:TEMP 'jre-ver-err.txt'
+    Start-Process -FilePath (Join-Path $jreDir 'bin\java.exe') -ArgumentList '-version' -Wait -NoNewWindow `
+                  -RedirectStandardOutput $verOut -RedirectStandardError $verErr | Out-Null
+    $ver = (@(Get-Content $verOut -ErrorAction SilentlyContinue) +
+             @(Get-Content $verErr -ErrorAction SilentlyContinue)) |
+           Where-Object { $_ -match 'version' } | Select-Object -First 1
+    if (-not $ver) { $ver = 'Java 8 (версия не определена, файлы на месте)' }
+    Write-Host ('  ' + $jreSourcePath)
+    Write-Host ('  ' + $ver)
+    Write-Host ('  размер: {0:N0} МБ' -f ((Get-ChildItem $jreDir -Recurse -File | Measure-Object Length -Sum).Sum / 1MB))
+}
 
 Write-Host 'Копирую языки, README и скриншоты…'
 Copy-Item (Join-Path $root 'lang\*.txt') (Join-Path $OutputDir 'lang') -Force

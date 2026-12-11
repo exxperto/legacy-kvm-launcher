@@ -5,8 +5,10 @@
       * клиентские JAR'ы и .pack.gz — они принадлежат вендору и скачиваются
         с BMC при первом запуске;
       * нативные DLL из этих JAR'ов;
-      * jre8\ — Java 8 пользователь ставит сам (или кладёт рядом);
       * sessions\ — локальное состояние и зашифрованные учётные данные.
+
+    Java 8 наоборот входит в комплект: dist\jre8 копируется build.ps1 и уезжает
+    в архив, поэтому пользователю не нужно ставить её отдельно.
 
     Пример:
         .\release.ps1 -Version 0.1.0
@@ -35,13 +37,11 @@ if (Test-Path (Join-Path $dist 'sessions')) {
     Write-Host '  - sessions\'
     Remove-Item (Join-Path $dist 'sessions') -Recurse -Force
 }
-if (Test-Path (Join-Path $dist 'jre8')) {
-    Write-Host '  - jre8\'
-    Remove-Item (Join-Path $dist 'jre8') -Recurse -Force
-}
 
+$jreRoot = Join-Path $dist 'jre8'
 $leftovers = @(Get-ChildItem $dist -Recurse -File |
-    Where-Object { $_.Extension -in '.jar', '.gz' -or $_.Name -like '*.pack.gz' })
+    Where-Object { ($_.Extension -in '.jar', '.gz' -or $_.Name -like '*.pack.gz') -and
+                   $_.FullName -notlike ($jreRoot + '*') })
 if ($leftovers.Count -gt 0) {
     throw ('в dist остались вендорские файлы: ' + ($leftovers.FullName -join ', '))
 }
@@ -55,7 +55,9 @@ $required = @(
     'data\shim\javaws.exe',
     'data\tools\LaunchKVM.class',
     'lang\en.txt',
-    'lang\ru.txt'
+    'lang\ru.txt',
+    'jre8\bin\java.exe',
+    'jre8\bin\unpack200.exe'
 )
 foreach ($rel in $required) {
     if (-not (Test-Path (Join-Path $dist $rel))) { throw "в dist нет обязательного файла: $rel" }

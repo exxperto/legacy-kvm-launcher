@@ -75,7 +75,7 @@ namespace IKvmLauncher
             }
 
             var form = new MainForm(lang);
-
+            form.SuppressSave = shot != null;   // --shot не должен трогать чужой конфиг
             if (shot != null)
             {
                 form.Shown += delegate
@@ -191,6 +191,10 @@ namespace IKvmLauncher
         private DateTime _startedAt;
         private bool _waiting;
         private string _bmcHost = "";
+        private bool _javaManual;
+
+        /// <summary>Не сохранять настройки (режим --shot).</summary>
+        public bool SuppressSave { get; set; }
 
         private string _statusKey = "status.ready";
         private object[] _statusArgs = new object[0];
@@ -418,8 +422,13 @@ namespace IKvmLauncher
                             if (f != null) _lang = f;
                         }
                         if (k == "remember") _chkRemember.Checked = v == "1";
+                        if (k == "java_manual") _javaManual = v == "1";
                     }
                 }
+
+                // Java 8 в комплекте — путь по умолчанию, если пользователь не выбрал свою вручную
+                string bundled = Path.Combine(_bundle, @"jre8\bin\java.exe");
+                if (!_javaManual && File.Exists(bundled)) _javaBox.Text = bundled;
 
                 if (_chkRemember.Checked && File.Exists(CredPath))
                 {
@@ -442,6 +451,7 @@ namespace IKvmLauncher
 
         private void SaveSettings()
         {
+            if (SuppressSave) return;
             try
             {
                 File.WriteAllLines(IniPath, new[]
@@ -451,7 +461,8 @@ namespace IKvmLauncher
                     "ip=" + _txtIp.Text,
                     "user=" + _txtUser.Text,
                     "lang=" + (_lang != null ? _lang.Code : "en"),
-                    "remember=" + (_chkRemember.Checked ? "1" : "0")
+                    "remember=" + (_chkRemember.Checked ? "1" : "0"),
+                    "java_manual=" + (_javaManual && !IsBundledJava(_javaBox.Text) ? "1" : "0")
                 });
 
                 if (_chkRemember.Checked && (_txtUser.Text.Length > 0 || _txtPass.Text.Length > 0))
@@ -795,11 +806,23 @@ namespace IKvmLauncher
             }
         }
 
+        private bool IsBundledJava(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return false;
+            string bundled = Path.Combine(_bundle, @"jre8\bin\java.exe");
+            return string.Equals(Path.GetFullPath(path), Path.GetFullPath(bundled), StringComparison.OrdinalIgnoreCase);
+        }
+
         private void BrowseJava()
         {
             using (var dlg = new OpenFileDialog { Filter = "java.exe|java.exe|All files (*.*)|*.*", Title = _lang.T("dlg.java") })
             {
-                if (dlg.ShowDialog(this) == DialogResult.OK) _javaBox.Text = dlg.FileName;
+                if (dlg.ShowDialog(this) == DialogResult.OK)
+                {
+                    _javaBox.Text = dlg.FileName;
+                    _javaManual = !IsBundledJava(dlg.FileName);
+                    SaveSettings();
+                }
             }
         }
 
@@ -1228,5 +1251,6 @@ namespace IKvmLauncher
         }
     }
 }
+
 
 

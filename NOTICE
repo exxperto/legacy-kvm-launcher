@@ -23,11 +23,14 @@ commit them, publish them, or ship them with a build.
 
 Java runtime
 ------------
-No Java runtime is bundled or distributed by this repository. The launcher looks for
-a Java 8 installation on the user's machine (or one placed in jre8\ by the user) and
-runs the vendor client inside it. If you bundle a runtime for convenience, you are
-responsible for complying with its license — for OpenJDK builds that generally means
-including the license text and offering the corresponding source.
+Release archives built with `build.ps1` include an OpenJDK 8 runtime in `jre8\` so the
+launcher works without a separate installation. That runtime is not part of this
+project: its license texts are shipped with it (`jre8\LICENSE`,
+`jre8\ASSEMBLY_EXCEPTION`, `jre8\THIRD_PARTY_README`) and it is distributed under the
+OpenJDK license (GPL v2 with the Classpath Exception). Neither the source tree nor
+`build.ps1` downloads it — the builder copies a runtime already present on their
+machine, or passes `-JreSource` explicitly; `-NoJre` produces a runtime-free build.
+If you redistribute such an archive, keep those license files intact.
 
 Third-party code
 ----------------
