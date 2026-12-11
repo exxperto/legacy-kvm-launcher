@@ -49,7 +49,7 @@ Redfish, credential storage, and localization.
 
 | Step | Detail |
 | :--- | :--- |
-| Sign in to the BMC (optional) | `POST /redfish/v1/SessionService/Sessions` with `{"UserName","Password"}`, then `GET /cgi/url_redirect.cgi?url_name=jnlp_ikvm` with `X-Auth-Token` |
+| Sign in to the BMC (optional) | `POST /redfish/v1/SessionService/Sessions` with `{"UserName","Password"}`, then `GET /cgi/url_redirect.cgi?url_name=ikvm&url_type=jwsk` with `X-Auth-Token` |
 | Get the JNLP | Automatic (above) or pick any `*.jnlp` you downloaded from the web UI |
 | Prepare client files | Downloads `iKVM__*.jar.pack.gz` and `libwin_*__*.jar.pack.gz` from the BMC over HTTP, unpacks them with `unpack200`, extracts the native DLLs |
 | Launch | Starts the client on Java 8 with `-Djava.library.path`, a shimmed `javaws.exe` on `PATH`, and a relocated `user.home` |
