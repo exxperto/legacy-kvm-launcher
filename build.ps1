@@ -43,6 +43,25 @@ function Find-Javac {
     throw 'javac.exe (JDK 8+) не найден. Он нужен только для сборки src\LaunchKVM.java.'
 }
 
+function Get-JavacMajor([string]$javac) {
+    $log = [IO.Path]::GetTempFileName()
+    $errLog = [IO.Path]::GetTempFileName()
+    Start-Process -FilePath $javac -ArgumentList '-version' -Wait -NoNewWindow `
+                  -RedirectStandardOutput $log -RedirectStandardError $errLog | Out-Null
+    $text = ''
+    if (Test-Path $log) { $text += [IO.File]::ReadAllText($log) }
+    if (Test-Path $errLog) { $text += [IO.File]::ReadAllText($errLog) }
+    Remove-Item $log, $errLog -Force -ErrorAction SilentlyContinue
+    if ($text -match 'javac\s+(\d+)') { return [int]$Matches[1] }
+    return 0
+}
+
+function Get-ClassMajor([string]$path) {
+    $bytes = [IO.File]::ReadAllBytes($path)
+    if ($bytes.Length -lt 8) { return 0 }
+    return ([int]$bytes[6] * 256) + [int]$bytes[7]
+}
+
 function Invoke-Tool([string]$file, [string[]]$arguments) {
     $log = [IO.Path]::GetTempFileName()
     $errLog = [IO.Path]::GetTempFileName()
@@ -92,8 +111,20 @@ Invoke-Tool $csc @('/nologo', '/target:exe', '/optimize+',
     ('/out:' + (Q (Join-Path $OutputDir 'data\shim\javaws.exe'))), '/r:System.Xml.dll',
     (Q (Join-Path $root 'src\JavawsShim.cs')))
 
-Write-Host 'Компилирую LaunchKVM…'
-Invoke-Tool $javac @('-d', (Q (Join-Path $OutputDir 'data\tools')), (Q (Join-Path $root 'src\LaunchKVM.java')))
+Write-Host 'Компилирую LaunchKVM под Java 8…'
+$classDir = Join-Path $OutputDir 'data\tools'
+$javacMajor = Get-JavacMajor $javac
+if ($javacMajor -ge 9) {
+    Invoke-Tool $javac @('--release', '8', '-d', (Q $classDir), (Q (Join-Path $root 'src\LaunchKVM.java')))
+} else {
+    Invoke-Tool $javac @('-source', '8', '-target', '8', '-d', (Q $classDir), (Q (Join-Path $root 'src\LaunchKVM.java')))
+}
+# клиент запускается на Java 8 (class file 52): новее — UnsupportedClassVersionError
+$classMajor = Get-ClassMajor (Join-Path $classDir 'LaunchKVM.class')
+if ($classMajor -ne 52) {
+    throw ("LaunchKVM.class собран как class file {0}, а Java 8 понимает максимум 52" -f $classMajor)
+}
+Write-Host '  class file 52 — ok'
 
 Write-Host 'Копирую языки, README и скриншоты…'
 Copy-Item (Join-Path $root 'lang\*.txt') (Join-Path $OutputDir 'lang') -Force

@@ -120,13 +120,12 @@ Pack200-packed jars should work, as long as the JNLP lists its jars.
 
 ## Known limitations
 
-* JNLP retrieval over Redfish is verified up to the authentication path (wrong
-  credentials produce a clean HTTP 401); successful retrieval has not been exercised
-  on the author's hardware because the console there is reached with a manually
-  downloaded JNLP. Reports from other BMCs are welcome.
 * Windows only. The vendor client ships Windows natives; the launcher itself could be
   ported, but the shim and GUI are Windows-specific today.
 * One console session at a time — a limitation of the BMC, not of the launcher.
+* The client jar is compiled for Java 8 (class file 52). Building with a modern JDK is
+  fine — `build.ps1` passes `--release 8` and verifies the result — but running on
+  Java 11+ will fail.
 
 ## Similar projects
 
