@@ -119,12 +119,14 @@ namespace IKvmLauncher
         {
             string value;
             if (!Map.TryGetValue(key, out value)) value = key;
+            // в файлах языков переводы строк пишутся как \n
+            string text = (value ?? "").Replace("\\n", Environment.NewLine);
             if (fmt != null && fmt.Length > 0)
             {
-                try { return string.Format(value, fmt); }
-                catch { return value; }
+                try { return string.Format(text, fmt); }
+                catch { return text; }
             }
-            return value;
+            return text;
         }
 
         public static List<Language> LoadAll(string dir)
@@ -179,7 +181,7 @@ namespace IKvmLauncher
         private Button _btnBrowse, _btnFind, _btnJavaBrowse;
 
         // низ
-        private Button _launchBtn, _stopBtn, _bmcBtn, _btnLogs;
+        private Button _launchBtn, _stopBtn, _bmcBtn, _btnLogs, _btnReset;
         private Label _lblLang, _status;
         private ComboBox _cmbLang;
         private TextBox _log;
@@ -274,16 +276,17 @@ namespace IKvmLauncher
             _stopBtn = new Button { Location = new Point(196, 282), Width = 130, Height = 34, Enabled = false };
             _bmcBtn = new Button { Location = new Point(332, 282), Width = 170, Height = 34 };
             _btnLogs = new Button { Location = new Point(508, 282), Width = 90, Height = 34 };
+            _btnReset = new Button { Location = new Point(10, 322), Width = 200, Height = 30, ForeColor = Color.FromArgb(160, 30, 30) };
             _lblLang = new Label { Location = new Point(604, 290), AutoSize = true };
             _cmbLang = new ComboBox { Location = new Point(672, 286), Width = 138, DropDownStyle = ComboBoxStyle.DropDownList };
 
-            _status = new Label { Location = new Point(10, 326), Width = 800, Height = 20, AutoEllipsis = true, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold) };
+            _status = new Label { Location = new Point(10, 362), Width = 800, Height = 20, AutoEllipsis = true, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold) };
 
             _log = new TextBox
             {
-                Location = new Point(10, 350),
+                Location = new Point(10, 386),
                 Width = 800,
-                Height = 340,
+                Height = 304,
                 Multiline = true,
                 ReadOnly = true,
                 ScrollBars = ScrollBars.Vertical,
@@ -298,7 +301,7 @@ namespace IKvmLauncher
             Controls.AddRange(new Control[]
             {
                 _grpBmc, _grpLocal,
-                _launchBtn, _stopBtn, _bmcBtn, _btnLogs, _lblLang, _cmbLang,
+                _launchBtn, _stopBtn, _bmcBtn, _btnLogs, _btnReset, _lblLang, _cmbLang,
                 _status, _log
             });
 
@@ -311,6 +314,7 @@ namespace IKvmLauncher
             _stopBtn.Click += delegate { StopAll(true); };
             _bmcBtn.Click += delegate { OpenBmc(); };
             _btnLogs.Click += delegate { OpenFolder(Path.Combine(_sessions, "logs")); };
+            _btnReset.Click += delegate { ConfirmReset(); };
 
             _chkRemember.CheckedChanged += delegate { SaveSettings(); };
 
@@ -350,6 +354,7 @@ namespace IKvmLauncher
             _stopBtn.Text = _lang.T("btn.stop");
             _bmcBtn.Text = _lang.T("btn.bmc");
             _btnLogs.Text = _lang.T("btn.logs");
+            _btnReset.Text = _lang.T("btn.reset");
             _chkRemember.Text = _lang.T("chk.remember");
 
             _tips.SetToolTip(_btnFind, _lang.T("tip.find"));
@@ -358,6 +363,7 @@ namespace IKvmLauncher
             _tips.SetToolTip(_stopBtn, _lang.T("tip.stop"));
             _tips.SetToolTip(_bmcBtn, _lang.T("tip.bmc"));
             _tips.SetToolTip(_btnLogs, _lang.T("tip.logs"));
+            _tips.SetToolTip(_btnReset, _lang.T("tip.reset"));
             _tips.SetToolTip(_btnJavaBrowse, _lang.T("tip.javabrowse"));
             _tips.SetToolTip(_chkRemember, _lang.T("tip.remember"));
             _tips.SetToolTip(_txtPass, _lang.T("tip.pass"));
@@ -563,6 +569,68 @@ namespace IKvmLauncher
         }
 
         // ------------------------------------------------------------ JNLP с BMC
+
+        // ------------------------------------------------------------ сброс iKVM
+
+        /// <summary>
+        /// Сбрасывает все iKVM-сессии на BMC — тот же запрос, что кнопка
+        /// Remote Control → IKVM Reset в веб-интерфейсе (POST /cgi/op.cgi, op=main_resetkvm).
+        /// </summary>
+        private void ConfirmReset()
+        {
+            string host = _txtIp.Text.Trim().Replace("https://", "").Replace("http://", "").TrimEnd('/');
+            if (host.Length == 0)
+            {
+                MessageBox.Show(this, _lang.T("msg.nohost.text"), _lang.T("msg.nohost.title"),
+                                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (MessageBox.Show(this, _lang.T("msg.reset.text"), _lang.T("msg.reset.title"),
+                                MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+
+            string user = _txtUser.Text.Trim();
+            string pass = _txtPass.Text;
+
+            _btnReset.Enabled = false;
+            SetStatus("status.resetting");
+            Log("ikvm reset requested for " + host);
+
+            var thread = new Thread(delegate()
+            {
+                string error = null;
+                string result = null;
+                try
+                {
+                    var client = new BmcClient(host);
+                    client.Login(user, pass);
+                    result = client.ResetIkvm();
+                }
+                catch (Exception e) { error = e.Message; }
+
+                try
+                {
+                    Invoke((MethodInvoker)delegate
+                    {
+                        _btnReset.Enabled = true;
+                        if (error == null)
+                        {
+                            SetStatus("status.resetdone");
+                            Log("ikvm reset ok: " + result);
+                        }
+                        else
+                        {
+                            SetStatus("status.resetfailed");
+                            Log("ikvm reset error: " + error);
+                            MessageBox.Show(this, _lang.T("msg.login.text", error), _lang.T("msg.reset.title"),
+                                            MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        }
+                    });
+                }
+                catch { }
+            });
+            thread.IsBackground = true;
+            thread.Start();
+        }
 
         private void FetchJnlpFromBmc()
         {
@@ -777,6 +845,22 @@ namespace IKvmLauncher
             }
 
             public string Diagnostics { get { return _diag.ToString().Trim(); } }
+
+            /// <summary>Похоже на кнопку Reset в веб-интерфейсе: POST /cgi/op.cgi, op=main_resetkvm.</summary>
+            public string ResetIkvm()
+            {
+                const string form = "op=main_resetkvm";
+                var req = Build("/cgi/op.cgi");
+                req.Method = "POST";
+                req.ContentType = "application/x-www-form-urlencoded";
+                req.AllowAutoRedirect = true;
+                byte[] payload = Encoding.UTF8.GetBytes(form);
+                req.ContentLength = payload.Length;
+                using (var s = req.GetRequestStream()) s.Write(payload, 0, payload.Length);
+                using (var resp = (HttpWebResponse)req.GetResponse())
+                using (var reader = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                    return (int)resp.StatusCode + " " + reader.ReadToEnd().Trim();
+            }
 
             private static string Base64(string value)
             {

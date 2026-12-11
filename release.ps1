@@ -37,6 +37,8 @@ if (Test-Path (Join-Path $dist 'sessions')) {
     Write-Host '  - sessions\'
     Remove-Item (Join-Path $dist 'sessions') -Recurse -Force
 }
+Get-ChildItem $dist -Filter 'shot*.png' -File -ErrorAction SilentlyContinue |
+    ForEach-Object { Write-Host ('  - ' + $_.Name); Remove-Item $_.FullName -Force }
 
 $jreRoot = Join-Path $dist 'jre8'
 $leftovers = @(Get-ChildItem $dist -Recurse -File |

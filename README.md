@@ -47,6 +47,7 @@ Redfish, credential storage, and localization.
 | Prepare client files | Downloads `iKVM__*.jar.pack.gz` and `libwin_*__*.jar.pack.gz` from the BMC over HTTP, unpacks them with `unpack200`, extracts the native DLLs |
 | Launch | Starts the client on Java 8 with `-Djava.library.path`, a shimmed `javaws.exe` on `PATH`, and a relocated `user.home` |
 | Stop | Closes the KVM window and the stunnel tunnel, kills leftovers of previous sessions |
+| iKVM Reset | Drops every iKVM session on the BMC (`POST /cgi/op.cgi`, `op=main_resetkvm`) — for a console stuck by a crashed client or held by someone else |
 
 Nothing vendor-owned is redistributed: the jars are fetched from *your* BMC at first
 run, exactly as the browser would.

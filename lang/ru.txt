@@ -22,6 +22,7 @@ btn.find=Найти JNLP
 btn.launch=▶  Запустить консоль
 btn.stop=■  Остановить
 btn.bmc=Веб-интерфейс BMC
+btn.reset=Сброс iKVM
 btn.logs=Логи
 chk.remember=Запомнить логин и пароль
 
@@ -30,6 +31,7 @@ tip.fetch=Входит на BMC по Redfish с указанными учётн�
 tip.launch=Запускает Java iKVM с выбранным JNLP: разбирает аргументы, поднимает stunnel и открывает окно KVM с Virtual Media.
 tip.stop=Закрывает окно KVM и туннель stunnel, попутно убирая остатки прошлых сессий.
 tip.bmc=Открывает веб-интерфейс BMC в браузере (там же IKVM Reset и ручное скачивание JNLP).
+tip.reset=Сбрасывает все активные iKVM-сессии на BMC, включая сессию другого администратора или зависшую после падения клиента. Отправляет тот же запрос, что кнопка Remote Control → IKVM Reset в веб-интерфейсе (POST /cgi/op.cgi, op=main_resetkvm). BMC может заодно завершить и текущую веб-сессию.
 tip.logs=Открывает папку с логами лаунчера и JVM.
 tip.javabrowse=Укажите java.exe от Java 8. Java 11 и новее не подойдут: клиенту нужен javax.xml.bind.
 tip.remember=Хранит логин и пароль зашифрованными через Windows DPAPI для текущего пользователя, в sessions\credentials.dat.
@@ -52,6 +54,9 @@ status.launching=Запускаю stunnel и клиент…
 status.running=Консоль открыта (pid {0}). ISO: Virtual Media → Virtual Media Wizard
 status.failed=Не удалось: клиент завершился, окно не появилось
 status.stopped=Сессия закрыта
+status.resetting=Сбрасываю iKVM-сессии на BMC…
+status.resetdone=iKVM-сессии сброшены
+status.resetfailed=Сброс iKVM не удался
 status.timeout=Окно не появилось за 45 с — смотрите лог
 
 msg.nohost.title=Не указан адрес BMC
@@ -70,6 +75,8 @@ msg.nounpack.text=BMC отдаёт клиент только архивом Pack
 msg.stale.title=Старый токен
 msg.stale.text=JNLP скачан {0}, возраст {1} мин.\nТокен в нём, скорее всего, уже недействителен.\n\nПродолжить всё равно?
 msg.error.title=Ошибка
+msg.reset.title=Сброс iKVM
+msg.reset.text=Сбросить все iKVM-сессии на BMC?\n\nБудут отключены любые открытые KVM-консоли: ваша, другого администратора или зависшая после падения клиента. BMC может заодно завершить и текущую веб-сессию.
 
 dlg.jnlp=Выберите launch.jnlp от BMC
 dlg.java=Выберите java.exe от Java 8

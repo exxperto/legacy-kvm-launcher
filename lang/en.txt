@@ -22,6 +22,7 @@ btn.find=Find JNLP
 btn.launch=▶  Launch console
 btn.stop=■  Stop
 btn.bmc=Open BMC web UI
+btn.reset=iKVM Reset
 btn.logs=Logs
 chk.remember=Remember login and password
 
@@ -30,6 +31,7 @@ tip.fetch=Signs in to the BMC over Redfish with the credentials above, requests 
 tip.launch=Starts the Java iKVM console with the selected JNLP: unpacks arguments, brings up stunnel and opens the KVM window with Virtual Media.
 tip.stop=Closes the KVM window and the stunnel tunnel, killing leftovers of former sessions.
 tip.bmc=Opens the BMC web interface in the default browser (IKVM Reset and manual JNLP download live there).
+tip.reset=Drops every active iKVM session on the BMC, including one held by another administrator or left stuck by a crashed client. Sends the same request as Remote Control -> IKVM Reset in the web UI (POST /cgi/op.cgi, op=main_resetkvm). The BMC may also end the current web session.
 tip.logs=Opens the folder with launcher and JVM logs.
 tip.javabrowse=Select java.exe of Java 8. Java 11+ is not suitable: the client needs javax.xml.bind.
 tip.remember=Stores login and password encrypted with Windows DPAPI for the current user, in sessions\credentials.dat.
@@ -52,6 +54,9 @@ status.launching=Starting stunnel and the client…
 status.running=Console is open (pid {0}). ISO: Virtual Media → Virtual Media Wizard
 status.failed=Failed: client exited without a window
 status.stopped=Session closed
+status.resetting=Resetting iKVM sessions on the BMC…
+status.resetdone=iKVM sessions dropped
+status.resetfailed=iKVM reset failed
 status.timeout=No window after 45 s — see the log
 
 msg.nohost.title=No BMC address
@@ -70,6 +75,8 @@ msg.nounpack.text=The BMC serves the client only as a Pack200 archive (*.jar.pac
 msg.stale.title=Old token
 msg.stale.text=The JNLP was downloaded at {0}, age {1} min.\nIts token is most likely invalid.\n\nContinue anyway?
 msg.error.title=Error
+msg.reset.title=Reset iKVM
+msg.reset.text=Drop all iKVM sessions on the BMC?\n\nAny open KVM console — yours, another administrator's, or one left stuck by a crashed client — will be disconnected. The BMC may also end the current web session.
 
 dlg.jnlp=Select launch.jnlp from the BMC
 dlg.java=Select java.exe of Java 8
