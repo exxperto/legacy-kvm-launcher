@@ -1,0 +1,35 @@
+Legacy KVM Launcher — NOTICE
+============================
+
+Trademarks
+----------
+Supermicro, ATEN, Dell, Vertiv/Avocent, ASPEED, Java and OpenJDK are trademarks or
+registered trademarks of their respective owners. This project is independent and is
+not affiliated with, sponsored by, or endorsed by any of them. Vendor names appear in
+this repository only to describe hardware and firmware compatibility.
+
+Vendor software is not redistributed
+------------------------------------
+The application talks to a BMC and uses the BMC's own Java client:
+
+  * client jars (for example iKVM__V1.69.57.0x0.jar, libwin_x86_64__V1.0.23.jar)
+  * native libraries extracted from those jars
+  * firmware, images and certificates served by the BMC
+
+None of these are included in this repository. At first run the launcher downloads the
+jars from the BMC you point it at, unpacks them locally with unpack200, and keeps them
+in the local data\ folder. They remain subject to the vendor's license terms; do not
+commit them, publish them, or ship them with a build.
+
+Java runtime
+------------
+No Java runtime is bundled or distributed by this repository. The launcher looks for
+a Java 8 installation on the user's machine (or one placed in jre8\ by the user) and
+runs the vendor client inside it. If you bundle a runtime for convenience, you are
+responsible for complying with its license — for OpenJDK builds that generally means
+including the license text and offering the corresponding source.
+
+Third-party code
+----------------
+This repository contains only its own source code (src\) plus optional developer
+diagnostics (tools\). No vendor code, decompiled code, or vendor binaries are included.

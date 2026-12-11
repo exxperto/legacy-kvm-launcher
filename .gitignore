@@ -1,0 +1,22 @@
+# build output and runtime state — never committed
+dist/
+
+# vendor client files pulled from a BMC at runtime (not redistributable)
+dist/data/*.jar
+dist/data/*.pack.gz
+dist/data/native/
+dist/data/shim/*.exe
+dist/data/tools/*.class
+
+# local Java runtime, if the user drops one in
+jre8/
+
+# per-machine state
+sessions/
+*.log
+
+# build scratch
+*.err.txt
+*.out.txt
+*.tmp
+prep.*.txt
