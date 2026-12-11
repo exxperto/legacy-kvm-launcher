@@ -112,8 +112,12 @@ the BMC at first run, or supplied by the user.
 
 ## Tested on
 
-* Supermicro X12-class board, ASPEED AST2600, ATEN iKVM 1.69.57 (`iKVM__V1.69.57.0x0.jar`),
-  Redfish 1.21 — JNLP fetch path, client launch, Virtual Media all exercised.
+* Supermicro X12-class board, ASPEED AST2600, ATEN iKVM 1.69.57
+  (`iKVM__V1.69.57.0x0.jar`), Redfish 1.21 — verified end to end on Windows 11:
+  Redfish sign-in → `url_redirect.cgi?url_name=ikvm&url_type=jwsk` → client jars
+  pulled from the BMC → `Java iKVM Viewer` window with a live 1024×768 screen (42 fps).
+* Virtual Media is the vendor client's own feature and its menu is present in that
+  session; mounting an ISO was not exercised in the verification run.
 
 The mechanism is vendor-agnostic: any BMC whose console is a Java Web Start app with
 Pack200-packed jars should work, as long as the JNLP lists its jars.
